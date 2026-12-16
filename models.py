@@ -1,5 +1,12 @@
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Annotated
+from pydantic import StringConstraints
 from sqlmodel import SQLModel, Field
+
+NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+EmailStr = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=3)
+]
 
 
 class User(SQLModel, table=True):
@@ -13,7 +20,7 @@ class Group(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     created_by: int = Field(foreign_key="user.id")
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class Membership(SQLModel, table=True):
@@ -28,7 +35,7 @@ class Expense(SQLModel, table=True):
     group_id: int = Field(foreign_key="group.id")
     amount_paise: int
     description: str
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class Split(SQLModel, table=True):
@@ -44,13 +51,13 @@ class Settlement(SQLModel, table=True):
     from_user_id: int = Field(foreign_key="user.id")
     to_user_id: int = Field(foreign_key="user.id")
     amount_paise: int
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class UserCreate(SQLModel):
-    name: str
-    email: str
-    password: str
+    name: NonBlankStr
+    email: EmailStr
+    password: str = Field(min_length=6)
 
 
 class UserLogin(SQLModel):
@@ -61,4 +68,18 @@ class UserLogin(SQLModel):
 class UserPublic(SQLModel):
     id: int
     name: str
+    email: str
+
+
+class GroupCreate(SQLModel):
+    name: NonBlankStr
+
+
+class GroupPublic(SQLModel):
+    id: int
+    name: str
+    created_by: int
+
+
+class MemberAdd(SQLModel):
     email: str
