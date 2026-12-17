@@ -45,3 +45,20 @@ class Settlement(SQLModel, table=True):
     to_user_id: int = Field(foreign_key="user.id")
     amount_paise: int
     created_at: datetime = Field(default_factory=datetime.now)
+
+
+class UserCreate(SQLModel):
+    name: str
+    email: str
+    password: str
+
+
+class UserLogin(SQLModel):
+    email: str
+    password: str
+
+
+class UserPublic(SQLModel):
+    id: int
+    name: str
+    email: str
