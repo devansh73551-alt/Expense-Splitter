@@ -92,7 +92,7 @@ class SplitItem(SQLModel):
 
 class ExpenseCreate(SQLModel):
     description: NonBlankStr
-    amount_paise: int = Field(gt=0)
+    amount_paise: int = Field(gt=0, le=10_000_000_00)
     payer_id: int
     split_type: Literal["equal", "exact", "percent"]
     splits: list[SplitItem] = Field(min_length=1)
