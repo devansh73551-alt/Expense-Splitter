@@ -20,6 +20,22 @@ function RegisterPage() {
   }
 
   async function clickRegister() {
+    if (name.trim() === "") {
+      setMessage("Name cannot be empty");
+      return;
+    }
+    if (email.trim() === "") {
+      setMessage("Email cannot be empty");
+      return;
+    }
+    if (password === "") {
+      setMessage("Password cannot be empty");
+      return;
+    }
+    if (password.length < 6) {
+      setMessage("Password must have at least 6 characters");
+      return;
+    }
     const user = { name: name, email: email, password: password };
     const answer = await sendRequest("POST", "/register", user);
 

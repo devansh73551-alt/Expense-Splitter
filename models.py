@@ -16,6 +16,15 @@ class User(SQLModel, table=True):
     password_hash: str
 
 
+class PasswordReset(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id")
+    code_hash: str
+    created_at: int
+    attempts: int = 0
+    used: bool = False
+
+
 class Group(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
@@ -63,6 +72,19 @@ class UserCreate(SQLModel):
 class UserLogin(SQLModel):
     email: str
     password: str
+
+
+class ForgotPassword(SQLModel):
+    email: EmailStr
+
+
+class ResetCode(SQLModel):
+    email: EmailStr
+    code: str = Field(regex="^[0-9]{6}$")
+
+
+class ResetPassword(ResetCode):
+    new_password: str = Field(min_length=6)
 
 
 class UserPublic(SQLModel):

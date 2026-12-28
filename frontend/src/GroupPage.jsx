@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { sendRequest } from "./api";
+import Expenses from "./Expenses";
+import Balances from "./Balances";
 
 function GroupPage({ group, goBack }) {
   const [members, setMembers] = useState([]);
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [changes, setChanges] = useState(0);
 
   useEffect(() => {
     async function loadMembers() {
@@ -19,6 +22,10 @@ function GroupPage({ group, goBack }) {
     loadMembers();
   }, [group.id]);
 
+  function afterChange() {
+    setChanges(changes + 1);
+  }
+
   function typeEmail(event) {
     setEmail(event.target.value);
   }
@@ -28,6 +35,7 @@ function GroupPage({ group, goBack }) {
     const answer = await sendRequest("POST", path, { email: email });
     if (answer.ok) {
       setMembers([...members, answer.result]);
+      afterChange();
       setEmail("");
       setMessage("");
     } else {
@@ -53,6 +61,14 @@ function GroupPage({ group, goBack }) {
       <input placeholder="Friend's email" value={email} onChange={typeEmail} />
       <button onClick={clickAdd}>Add member</button>
       <p>{message}</p>
+
+      <Expenses group={group} members={members} afterChange={afterChange} />
+      <Balances
+        group={group}
+        members={members}
+        changes={changes}
+        afterChange={afterChange}
+      />
     </div>
   );
 }

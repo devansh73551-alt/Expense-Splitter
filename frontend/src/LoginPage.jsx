@@ -15,6 +15,14 @@ function LoginPage({ afterLogin }) {
   }
 
   async function clickLogin() {
+    if (email.trim() === "") {
+      setMessage("Email cannot be empty");
+      return;
+    }
+    if (password === "") {
+      setMessage("Password cannot be empty");
+      return;
+    }
     const user = { email: email, password: password };
     const answer = await sendRequest("POST", "/login", user);
 

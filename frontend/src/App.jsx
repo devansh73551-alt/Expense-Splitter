@@ -1,6 +1,7 @@
 import { useState } from "react";
 import LoginPage from "./LoginPage";
 import RegisterPage from "./RegisterPage";
+import ForgotPage from "./ForgotPage";
 import GroupsPage from "./GroupsPage";
 import GroupPage from "./GroupPage";
 
@@ -23,6 +24,10 @@ function App() {
     setPage("register");
   }
 
+  function showForgot() {
+    setPage("forgot");
+  }
+
   function showGroups() {
     setPage("groups");
   }
@@ -41,6 +46,7 @@ function App() {
     return (
       <div>
         <LoginPage afterLogin={showGroups} />
+        <button onClick={showForgot}>Forgot password?</button>
         <p>New here?</p>
         <button onClick={showRegister}>Create an account</button>
       </div>
@@ -52,6 +58,15 @@ function App() {
       <div>
         <RegisterPage />
         <p>Already have an account?</p>
+        <button onClick={showLogin}>Go to login</button>
+      </div>
+    );
+  }
+
+  if (page === "forgot") {
+    return (
+      <div>
+        <ForgotPage />
         <button onClick={showLogin}>Go to login</button>
       </div>
     );

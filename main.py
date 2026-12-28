@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session, select
 from database import create_db, get_session
@@ -7,6 +7,9 @@ from models import (
     UserCreate,
     UserLogin,
     UserPublic,
+    ForgotPassword,
+    ResetCode,
+    ResetPassword,
     Group,
     Membership,
     GroupCreate,
@@ -24,6 +27,7 @@ from models import (
 )
 from logic import split_equal, split_exact, split_percent, settle_up
 from auth import hash_password, verify_password, create_token, get_current_user
+from recovery import send_reset_code, check_reset_code
 
 app = FastAPI()
 
@@ -105,6 +109,33 @@ def login(data: UserLogin, session: Session = Depends(get_session)):
     if user is None or not verify_password(data.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     return {"access_token": create_token(user.id), "token_type": "bearer"}
+
+
+@app.post("/forgot-password")
+def forgot_password(data: ForgotPassword, background: BackgroundTasks):
+    # same answer for every email, so nobody can find out who has an account
+    background.add_task(send_reset_code, data.email)
+    return {"message": "If this email is registered, we sent a code to it"}
+
+
+@app.post("/check-code")
+def check_code(data: ResetCode, session: Session = Depends(get_session)):
+    check_reset_code(session, data.email, data.code)
+    return {"message": "Code is correct"}
+
+
+@app.post("/reset-password")
+def reset_password(data: ResetPassword, session: Session = Depends(get_session)):
+    if len(data.new_password.encode()) > 72:
+        raise HTTPException(status_code=400, detail="Password too long")
+    reset = check_reset_code(session, data.email, data.code)
+    user = session.get(User, reset.user_id)
+    user.password_hash = hash_password(data.new_password)
+    reset.used = True
+    session.add(user)
+    session.add(reset)
+    session.commit()
+    return {"message": "Password changed"}
 
 
 @app.get("/me", response_model=UserPublic)
