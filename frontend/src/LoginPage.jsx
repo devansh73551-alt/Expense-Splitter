@@ -1,0 +1,41 @@
+import { useState } from "react";
+import { sendRequest } from "./api";
+
+function LoginPage({ afterLogin }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+
+  function typeEmail(event) {
+    setEmail(event.target.value);
+  }
+
+  function typePassword(event) {
+    setPassword(event.target.value);
+  }
+
+  async function clickLogin() {
+    const user = { email: email, password: password };
+    const answer = await sendRequest("POST", "/login", user);
+
+    if (answer.ok) {
+      // keep the token, so we stay logged in
+      localStorage.setItem("token", answer.result.access_token);
+      afterLogin();
+    } else {
+      setMessage(answer.error);
+    }
+  }
+
+  return (
+    <div>
+      <h1>Login</h1>
+      <input placeholder="Email" onChange={typeEmail} />
+      <input placeholder="Password" type="password" onChange={typePassword} />
+      <button onClick={clickLogin}>Login</button>
+      <p>{message}</p>
+    </div>
+  );
+}
+
+export default LoginPage;
