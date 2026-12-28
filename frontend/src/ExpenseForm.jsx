@@ -9,13 +9,18 @@ function firstForm(members, expense) {
     const chosen = [];
     for (const split of expense.splits) {
       chosen.push(split.user_id);
-      values[split.user_id] = toRupees(split.share_paise);
+      if (expense.split_type === "exact") {
+        values[split.user_id] = toRupees(split.value);
+      }
+      if (expense.split_type === "percent") {
+        values[split.user_id] = String(split.value);
+      }
     }
     return {
       description: expense.description,
       amount: toRupees(expense.amount_paise),
       payer: String(expense.payer_id),
-      splitType: "exact",
+      splitType: expense.split_type,
       chosen: chosen,
       values: values,
     };

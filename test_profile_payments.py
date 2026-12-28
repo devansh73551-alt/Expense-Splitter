@@ -1,0 +1,144 @@
+import pytest
+from fastapi import HTTPException
+from sqlmodel import Session, SQLModel, create_engine
+import main
+from pydantic import ValidationError
+from auth import hash_password, verify_password
+from models import (
+    ExpenseCreate,
+    Group,
+    Membership,
+    PasswordChange,
+    ProfileChange,
+    SettlementCreate,
+    User,
+)
+
+
+@pytest.fixture
+def session(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path}/test.db")
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as session:
+        for name in ["Ravi", "Asha", "Outsider"]:
+            email = name.lower() + "@example.com"
+            session.add(User(name=name, email=email, password_hash=hash_password("old123")))
+        session.commit()
+        for group_id in [1, 2]:
+            session.add(Group(name="Trip", created_by=1))
+            session.add(Membership(user_id=1, group_id=group_id))
+            session.add(Membership(user_id=2, group_id=group_id))
+        session.commit()
+        yield session
+    engine.dispose()
+
+
+def pay(session, amount=5000):
+    data = SettlementCreate(from_user_id=2, to_user_id=1, amount_paise=amount)
+    main.record_settlement(1, data, session.get(User, 1), session)
+
+
+def change(session, current, new):
+    data = PasswordChange(current_password=current, new_password=new)
+    main.change_password(data, session.get(User, 1), session)
+
+
+def test_undo_brings_the_balance_back(session):
+    ravi = session.get(User, 1)
+    pay(session)
+    assert main.group_balances(session, 1) == {1: -5000, 2: 5000}
+    payment = main.list_settlements(1, ravi, session)[0]
+    main.undo_settlement(1, payment.id, ravi, session)
+    assert main.group_balances(session, 1) == {1: 0, 2: 0}
+    assert main.list_settlements(1, ravi, session) == []
+
+
+def test_newest_payment_comes_first(session):
+    pay(session, 100)
+    pay(session, 200)
+    payments = main.list_settlements(1, session.get(User, 1), session)
+    assert [p.amount_paise for p in payments] == [200, 100]
+
+
+def test_outsider_cannot_see_or_undo(session):
+    pay(session)
+    outsider = session.get(User, 3)
+    with pytest.raises(HTTPException) as error:
+        main.list_settlements(1, outsider, session)
+    assert error.value.status_code == 403
+    with pytest.raises(HTTPException) as error:
+        main.undo_settlement(1, 1, outsider, session)
+    assert error.value.status_code == 403
+
+
+def test_cannot_undo_through_another_group(session):
+    pay(session)
+    with pytest.raises(HTTPException) as error:
+        main.undo_settlement(2, 1, session.get(User, 1), session)
+    assert error.value.status_code == 404
+
+
+def test_password_changes_with_the_right_current_one(session):
+    change(session, "old123", "new123")
+    assert verify_password("new123", session.get(User, 1).password_hash)
+
+
+def test_wrong_current_password_changes_nothing(session):
+    with pytest.raises(HTTPException) as error:
+        change(session, "wrong1", "new123")
+    assert error.value.status_code == 400
+    assert verify_password("old123", session.get(User, 1).password_hash)
+
+
+def test_same_password_is_refused(session):
+    with pytest.raises(HTTPException):
+        change(session, "old123", "old123")
+
+
+def test_name_and_upi_are_changed(session):
+    data = ProfileChange(name="  Ravi Kumar ", upi_id="ravi.k@okaxis")
+    user = main.change_profile(data, session.get(User, 1), session)
+    assert user.name == "Ravi Kumar"
+    assert user.upi_id == "ravi.k@okaxis"
+
+
+def test_upi_can_be_empty():
+    assert ProfileChange(name="Ravi").upi_id == ""
+
+
+@pytest.mark.parametrize("bad", ["ravi", "@okaxis", "ravi@", "a b@ok", "a@b&am=1"])
+def test_wrong_upi_is_refused(bad):
+    with pytest.raises(ValidationError):
+        ProfileChange(name="Ravi", upi_id=bad)
+
+
+def make_expense(split_type, first, second):
+    return ExpenseCreate(
+        description="Dinner",
+        amount_paise=10001,
+        payer_id=1,
+        split_type=split_type,
+        splits=[{"user_id": 1, "value": first}, {"user_id": 2, "value": second}],
+    )
+
+
+@pytest.mark.parametrize(
+    "split_type, first, second",
+    [("equal", 0, 0), ("exact", 10000, 1), ("percent", 33, 67)],
+)
+def test_split_type_and_values_are_remembered(session, split_type, first, second):
+    ravi = session.get(User, 1)
+    main.add_expense(1, make_expense(split_type, first, second), ravi, session)
+    saved = main.list_expenses(1, ravi, session)[0]
+    assert saved.split_type == split_type
+    assert [s.value for s in saved.splits] == [first, second]
+    assert sum(s.share_paise for s in saved.splits) == 10001
+
+
+def test_editing_changes_the_split_type(session):
+    ravi = session.get(User, 1)
+    old = main.add_expense(1, make_expense("equal", 0, 0), ravi, session)
+    main.edit_expense(1, old.id, make_expense("percent", 25, 75), ravi, session)
+    saved = main.list_expenses(1, ravi, session)[0]
+    assert saved.split_type == "percent"
+    assert [s.value for s in saved.splits] == [25, 75]

@@ -1,11 +1,17 @@
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 from pydantic import StringConstraints
-from sqlmodel import SQLModel, Field
+from sqlmodel import SQLModel, Field, UniqueConstraint
 
 NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 EmailStr = Annotated[
     str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=3)
+]
+UpiId = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, pattern=r"^([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)?$"
+    ),
 ]
 
 
@@ -14,6 +20,7 @@ class User(SQLModel, table=True):
     name: str
     email: str = Field(unique=True)
     password_hash: str
+    upi_id: str = ""
 
 
 class PasswordReset(SQLModel, table=True):
@@ -33,6 +40,7 @@ class Group(SQLModel, table=True):
 
 
 class Membership(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("user_id", "group_id"),)
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id")
     group_id: int = Field(foreign_key="group.id")
@@ -44,6 +52,7 @@ class Expense(SQLModel, table=True):
     group_id: int = Field(foreign_key="group.id")
     amount_paise: int
     description: str
+    split_type: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -52,6 +61,7 @@ class Split(SQLModel, table=True):
     expense_id: int = Field(foreign_key="expense.id")
     user_id: int = Field(foreign_key="user.id")
     share_paise: int
+    value: int = 0
 
 
 class Settlement(SQLModel, table=True):
@@ -80,7 +90,7 @@ class ForgotPassword(SQLModel):
 
 class ResetCode(SQLModel):
     email: EmailStr
-    code: str = Field(regex="^[0-9]{6}$")
+    code: str
 
 
 class ResetPassword(ResetCode):
@@ -91,6 +101,17 @@ class UserPublic(SQLModel):
     id: int
     name: str
     email: str
+    upi_id: str
+
+
+class ProfileChange(SQLModel):
+    name: NonBlankStr
+    upi_id: UpiId = ""
+
+
+class PasswordChange(SQLModel):
+    current_password: str
+    new_password: str = Field(min_length=6)
 
 
 class GroupCreate(SQLModel):
@@ -109,7 +130,7 @@ class MemberAdd(SQLModel):
 
 class SplitItem(SQLModel):
     user_id: int
-    value: int = 0
+    value: int = Field(default=0, ge=0, le=10_000_000_00)
 
 
 class ExpenseCreate(SQLModel):
@@ -123,6 +144,7 @@ class ExpenseCreate(SQLModel):
 class SplitPublic(SQLModel):
     user_id: int
     share_paise: int
+    value: int
 
 
 class ExpensePublic(SQLModel):
@@ -130,6 +152,7 @@ class ExpensePublic(SQLModel):
     description: str
     amount_paise: int
     payer_id: int
+    split_type: str
     created_at: datetime
     splits: list[SplitPublic]
 
@@ -144,6 +167,11 @@ class PaymentPublic(SQLModel):
     from_user_id: int
     to_user_id: int
     amount_paise: int
+
+
+class SettlementPublic(PaymentPublic):
+    id: int
+    created_at: datetime
 
 
 class SettlementCreate(SQLModel):

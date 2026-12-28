@@ -12,9 +12,24 @@ function getError(result) {
   return box + ": " + problem.msg;
 }
 
+let saving = false;
+
 // every page uses this function to talk to the backend
 // method: "GET" or "POST", path: like "/groups", data: what we want to send
 export async function sendRequest(method, path, data) {
+  if (method === "GET") {
+    return send(method, path, data);
+  }
+  if (saving) {
+    return { ok: false, error: "Please wait..." };
+  }
+  saving = true;
+  const answer = await send(method, path, data);
+  saving = false;
+  return answer;
+}
+
+async function send(method, path, data) {
   const token = localStorage.getItem("token");
   const options = {
     method: method,

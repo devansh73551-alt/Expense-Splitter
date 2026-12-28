@@ -4,6 +4,7 @@ import RegisterPage from "./RegisterPage";
 import ForgotPage from "./ForgotPage";
 import GroupsPage from "./GroupsPage";
 import GroupPage from "./GroupPage";
+import ProfilePage from "./ProfilePage";
 
 function firstPage() {
   if (localStorage.getItem("token")) {
@@ -32,6 +33,10 @@ function App() {
     setPage("groups");
   }
 
+  function showProfile() {
+    setPage("profile");
+  }
+
   function openGroup(chosenGroup) {
     setGroup(chosenGroup);
     setPage("group");
@@ -40,6 +45,16 @@ function App() {
   function logout() {
     localStorage.removeItem("token");
     setPage("login");
+  }
+
+  function showTabs() {
+    return (
+      <nav>
+        <button onClick={showGroups}>Groups</button>
+        <button onClick={showProfile}>Profile</button>
+        <button onClick={logout}>Logout</button>
+      </nav>
+    );
   }
 
   if (page === "login") {
@@ -75,15 +90,24 @@ function App() {
   if (page === "groups") {
     return (
       <div>
-        <button onClick={logout}>Logout</button>
+        {showTabs()}
         <GroupsPage openGroup={openGroup} />
+      </div>
+    );
+  }
+
+  if (page === "profile") {
+    return (
+      <div>
+        {showTabs()}
+        <ProfilePage />
       </div>
     );
   }
 
   return (
     <div>
-      <button onClick={logout}>Logout</button>
+      {showTabs()}
       <GroupPage group={group} goBack={showGroups} />
     </div>
   );

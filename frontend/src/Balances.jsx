@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { sendRequest } from "./api";
-import { toPaise, toRupees } from "./money";
+import { makeUpiLink, toPaise, toRupees } from "./money";
 
-function Balances({ group, members, changes, afterChange }) {
+function Balances({ group, members, myId, changes, afterChange }) {
   const [balances, setBalances] = useState([]);
   const [payments, setPayments] = useState([]);
   const [from, setFrom] = useState("");
@@ -49,7 +49,7 @@ function Balances({ group, members, changes, afterChange }) {
       setFrom("");
       setTo("");
       setAmount("");
-      setMessage("Payment saved");
+      setMessage("");
       afterChange();
     } else {
       setMessage(answer.error);
@@ -106,12 +106,29 @@ function Balances({ group, members, changes, afterChange }) {
     );
   }
 
+  function showUpi(payment) {
+    const receiver = members.find((person) => person.id === payment.to_user_id);
+    if (payment.from_user_id !== myId || !receiver) {
+      return null;
+    }
+    if (receiver.upi_id === "") {
+      return <p>{receiver.name} has not added a UPI ID yet</p>;
+    }
+    return (
+      <p>
+        <a href={makeUpiLink(receiver, payment.amount_paise)}>Pay with UPI</a>{" "}
+        UPI ID: {receiver.upi_id}
+      </p>
+    );
+  }
+
   function showPayment(payment) {
     return (
       <li key={payment.from_user_id + "-" + payment.to_user_id}>
         {findName(payment.from_user_id)} pays {findName(payment.to_user_id)} ₹
         {toRupees(payment.amount_paise)}
         <button onClick={() => clickPaid(payment)}>Mark as paid</button>
+        {showUpi(payment)}
       </li>
     );
   }

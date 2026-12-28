@@ -1,5 +1,7 @@
 from fastapi import BackgroundTasks, FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 from database import create_db, get_session
 from models import (
@@ -10,6 +12,8 @@ from models import (
     ForgotPassword,
     ResetCode,
     ResetPassword,
+    ProfileChange,
+    PasswordChange,
     Group,
     Membership,
     GroupCreate,
@@ -24,6 +28,7 @@ from models import (
     BalancePublic,
     PaymentPublic,
     SettlementCreate,
+    SettlementPublic,
 )
 from logic import split_equal, split_exact, split_percent, settle_up
 from auth import hash_password, verify_password, create_token, get_current_user
@@ -39,6 +44,12 @@ app.add_middleware(
 )
 
 create_db()
+
+
+@app.exception_handler(OverflowError)
+@app.exception_handler(UnicodeEncodeError)
+def refuse_strange_values(request, error):
+    return JSONResponse(status_code=400, content={"detail": "Invalid value"})
 
 
 def require_member(session: Session, group_id: int, user_id: int) -> Group:
@@ -97,7 +108,10 @@ def register(data: UserCreate, session: Session = Depends(get_session)):
         raise HTTPException(status_code=400, detail="Password too long")
     user = User(name=data.name, email=email, password_hash=hash_password(data.password))
     session.add(user)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        raise HTTPException(status_code=400, detail="Email already registered")
     session.refresh(user)
     return user
 
@@ -141,6 +155,40 @@ def reset_password(data: ResetPassword, session: Session = Depends(get_session))
 @app.get("/me", response_model=UserPublic)
 def me(user: User = Depends(get_current_user)):
     return user
+
+
+@app.put("/me", response_model=UserPublic)
+def change_profile(
+    data: ProfileChange,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    user.name = data.name
+    user.upi_id = data.upi_id
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+@app.post("/me/password")
+def change_password(
+    data: PasswordChange,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is wrong")
+    if len(data.new_password.encode()) > 72:
+        raise HTTPException(status_code=400, detail="Password too long")
+    if data.new_password == data.current_password:
+        raise HTTPException(
+            status_code=400, detail="New password must be different from the old one"
+        )
+    user.password_hash = hash_password(data.new_password)
+    session.add(user)
+    session.commit()
+    return {"message": "Password changed"}
 
 
 @app.post("/groups", response_model=GroupPublic)
@@ -192,7 +240,10 @@ def add_member(
         raise HTTPException(status_code=400, detail="Already a member")
     membership = Membership(user_id=friend.id, group_id=group.id)
     session.add(membership)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        raise HTTPException(status_code=400, detail="Already a member")
     return friend
 
 
@@ -231,11 +282,27 @@ def to_public(session: Session, expense: Expense) -> ExpensePublic:
         description=expense.description,
         amount_paise=expense.amount_paise,
         payer_id=expense.payer_id,
+        split_type=expense.split_type,
         created_at=expense.created_at,
         splits=[
-            SplitPublic(user_id=s.user_id, share_paise=s.share_paise) for s in splits
+            SplitPublic(user_id=s.user_id, share_paise=s.share_paise, value=s.value)
+            for s in splits
         ],
     )
+
+
+def save_splits(
+    session: Session, expense: Expense, data: ExpenseCreate, shares: dict[int, int]
+) -> None:
+    for s in data.splits:
+        session.add(
+            Split(
+                expense_id=expense.id,
+                user_id=s.user_id,
+                share_paise=shares[s.user_id],
+                value=s.value,
+            )
+        )
 
 
 @app.post("/groups/{group_id}/expenses", response_model=ExpensePublic)
@@ -254,13 +321,13 @@ def add_expense(
         payer_id=data.payer_id,
         amount_paise=data.amount_paise,
         description=data.description,
+        split_type=data.split_type,
     )
     session.add(expense)
     session.flush()
     session.refresh(expense)
 
-    for uid, share in shares.items():
-        session.add(Split(expense_id=expense.id, user_id=uid, share_paise=share))
+    save_splits(session, expense, data, shares)
     session.commit()
     return to_public(session, expense)
 
@@ -303,10 +370,10 @@ def edit_expense(
     expense.description = data.description
     expense.amount_paise = data.amount_paise
     expense.payer_id = data.payer_id
+    expense.split_type = data.split_type
     for old in session.exec(select(Split).where(Split.expense_id == expense.id)).all():
         session.delete(old)
-    for uid, share in shares.items():
-        session.add(Split(expense_id=expense.id, user_id=uid, share_paise=share))
+    save_splits(session, expense, data, shares)
     session.add(expense)
     session.commit()
     session.refresh(expense)
@@ -408,3 +475,33 @@ def record_settlement(
         to_user_id=data.to_user_id,
         amount_paise=data.amount_paise,
     )
+
+
+@app.get("/groups/{group_id}/settlements", response_model=list[SettlementPublic])
+def list_settlements(
+    group_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    require_member(session, group_id, user.id)
+    return session.exec(
+        select(Settlement)
+        .where(Settlement.group_id == group_id)
+        .order_by(Settlement.id.desc())
+    ).all()
+
+
+@app.delete("/groups/{group_id}/settlements/{settlement_id}")
+def undo_settlement(
+    group_id: int,
+    settlement_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    require_member(session, group_id, user.id)
+    settlement = session.get(Settlement, settlement_id)
+    if settlement is None or settlement.group_id != group_id:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    session.delete(settlement)
+    session.commit()
+    return {"ok": True}
