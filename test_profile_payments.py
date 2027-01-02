@@ -169,6 +169,11 @@ def test_delete_removes_only_that_group(session):
     for group_id in [1, 2]:
         main.add_expense(group_id, make_expense("exact", 10000, 1), ravi, session)
     pay(session, 1)
+    with pytest.raises(HTTPException) as error:
+        main.delete_group(1, ravi, session)
+    assert error.value.status_code == 400
+    assert "waiting" in error.value.detail
+    main.confirm_received(1, 1, ravi, session)
     main.delete_group(1, ravi, session)
     assert [g.id for g in main.list_groups(ravi, session)] == [2]
     assert [e.group_id for e in session.exec(select(Expense)).all()] == [2]
@@ -177,7 +182,7 @@ def test_delete_removes_only_that_group(session):
     assert len(session.exec(select(Membership)).all()) == 2
 
 
-def test_only_the_payer_can_mark_paid_or_not_paid(session):
+def test_only_the_payer_can_mark_paid(session):
     session.add(Membership(user_id=3, group_id=1))
     session.commit()
     data = SettlementCreate(from_user_id=2, to_user_id=1, amount_paise=5000)
@@ -186,11 +191,30 @@ def test_only_the_payer_can_mark_paid_or_not_paid(session):
             main.record_settlement(1, data, session.get(User, user_id), session)
         assert error.value.status_code == 403
     pay(session)
-    for user_id in [1, 3]:
-        with pytest.raises(HTTPException) as error:
-            main.undo_settlement(1, 1, session.get(User, user_id), session)
-        assert error.value.status_code == 403
+    with pytest.raises(HTTPException) as error:
+        main.undo_settlement(1, 1, session.get(User, 3), session)
+    assert error.value.status_code == 403
     assert main.group_balances(session, 1) == {1: -5000, 2: 5000, 3: 0}
+
+
+def test_receiver_can_say_not_received(session):
+    pay(session)
+    main.undo_settlement(1, 1, session.get(User, 1), session)
+    assert main.group_balances(session, 1) == {1: 0, 2: 0}
+
+
+def test_only_the_receiver_can_confirm(session):
+    ravi, asha = session.get(User, 1), session.get(User, 2)
+    pay(session)
+    assert main.list_settlements(1, ravi, session)[0].received is False
+    with pytest.raises(HTTPException) as error:
+        main.confirm_received(1, 1, asha, session)
+    assert error.value.status_code == 403
+    main.confirm_received(1, 1, ravi, session)
+    assert main.list_settlements(1, ravi, session)[0].received is True
+    with pytest.raises(HTTPException) as error:
+        main.undo_settlement(1, 1, asha, session)
+    assert error.value.status_code == 400
 
 
 def test_only_the_person_who_added_an_expense_can_change_it(session):

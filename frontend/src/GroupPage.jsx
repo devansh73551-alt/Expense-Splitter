@@ -152,7 +152,7 @@ function GroupPage({ group, goBack, afterDelete }) {
           <h2>Delete group</h2>
           <p className="soft small">
             You made this group, so only you can delete it. Everyone must be
-            settled up first.
+            settled up, and every payment must be confirmed first.
           </p>
           <p className="message">{deleteMessage}</p>
           <button className="red-button" onClick={clickDelete}>

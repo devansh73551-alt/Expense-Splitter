@@ -539,6 +539,32 @@ def list_settlements(
     ).all()
 
 
+def get_settlement(session: Session, group_id: int, settlement_id: int) -> Settlement:
+    settlement = session.get(Settlement, settlement_id)
+    if settlement is None or settlement.group_id != group_id:
+        raise HTTPException(status_code=404, detail="Payment not found")
+    return settlement
+
+
+@app.post("/groups/{group_id}/settlements/{settlement_id}/received")
+def confirm_received(
+    group_id: int,
+    settlement_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    require_member(session, group_id, user.id)
+    settlement = get_settlement(session, group_id, settlement_id)
+    if settlement.to_user_id != user.id:
+        raise HTTPException(
+            status_code=403, detail="Only the person who got the money can confirm it"
+        )
+    settlement.received = True
+    session.add(settlement)
+    session.commit()
+    return {"ok": True}
+
+
 @app.delete("/groups/{group_id}/settlements/{settlement_id}")
 def undo_settlement(
     group_id: int,
@@ -547,12 +573,14 @@ def undo_settlement(
     session: Session = Depends(get_session),
 ):
     require_member(session, group_id, user.id)
-    settlement = session.get(Settlement, settlement_id)
-    if settlement is None or settlement.group_id != group_id:
-        raise HTTPException(status_code=404, detail="Payment not found")
-    if settlement.from_user_id != user.id:
+    settlement = get_settlement(session, group_id, settlement_id)
+    if user.id not in (settlement.from_user_id, settlement.to_user_id):
         raise HTTPException(
-            status_code=403, detail="Only the person who paid can change this"
+            status_code=403, detail="Only the payer or the receiver can change this"
+        )
+    if settlement.received and user.id == settlement.from_user_id:
+        raise HTTPException(
+            status_code=400, detail="The receiver has already confirmed this payment"
         )
     session.delete(settlement)
     session.commit()
@@ -574,6 +602,16 @@ def delete_group(
     if any(amount != 0 for amount in balances.values()):
         raise HTTPException(
             status_code=400, detail="Settle up first, then delete the group"
+        )
+    waiting = session.exec(
+        select(Settlement).where(
+            Settlement.group_id == group_id, Settlement.received.is_(False)
+        )
+    ).first()
+    if waiting:
+        raise HTTPException(
+            status_code=400,
+            detail="A payment is still waiting for the receiver to confirm it",
         )
 
     expense_ids = select(Expense.id).where(Expense.group_id == group_id)

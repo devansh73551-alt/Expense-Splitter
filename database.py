@@ -1,5 +1,6 @@
 import os
 from dotenv import load_dotenv
+from sqlalchemy import inspect, text
 from sqlmodel import SQLModel, create_engine, Session
 import models
 
@@ -18,5 +19,18 @@ engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
 
 def create_db():
-
     SQLModel.metadata.create_all(engine)
+    add_received_column()
+
+
+def add_received_column():
+    columns = [column["name"] for column in inspect(engine).get_columns("settlement")]
+    if "received" in columns:
+        return
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE settlement "
+                "ADD COLUMN received BOOLEAN NOT NULL DEFAULT FALSE"
+            )
+        )

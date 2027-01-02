@@ -78,6 +78,7 @@ class Settlement(SQLModel, table=True):
     from_user_id: int = Field(foreign_key="user.id")
     to_user_id: int = Field(foreign_key="user.id")
     amount_paise: int
+    received: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -182,6 +183,7 @@ class PaymentPublic(SQLModel):
 
 class SettlementPublic(PaymentPublic):
     id: int
+    received: bool
     created_at: datetime
 
 
