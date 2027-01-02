@@ -51,11 +51,12 @@ function ChangePassword() {
     const data = { current_password: current, new_password: password };
     const answer = await sendRequest("POST", "/me/password", data);
     if (answer.ok) {
+      localStorage.setItem("token", answer.result.access_token);
       setCurrent("");
       setPassword("");
       setPassword2("");
       setMessage("");
-      setDone("Password changed");
+      setDone("Password changed. Other devices are logged out.");
     } else {
       setMessage(answer.error);
     }

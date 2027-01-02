@@ -1,14 +1,21 @@
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
+from dotenv import load_dotenv
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlmodel import Session
 from database import get_session
 from models import User
 
-SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-me-in-production")
+load_dotenv()
+
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if not SECRET_KEY:
+    SECRET_KEY = secrets.token_hex(32)
+    print("No SECRET_KEY found, so everyone is logged out when the server restarts")
 
 
 def hash_password(password: str) -> str:
@@ -23,10 +30,12 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return bcrypt.checkpw(password.encode(), stored_hash.encode())
 
 
-def create_token(user_id: int) -> str:
+def create_token(user: User) -> str:
     expiry_time = datetime.now(timezone.utc) + timedelta(hours=24)
     return jwt.encode(
-        {"sub": str(user_id), "exp": expiry_time}, SECRET_KEY, algorithm="HS256"
+        {"sub": str(user.id), "version": user.login_version, "exp": expiry_time},
+        SECRET_KEY,
+        algorithm="HS256",
     )
 
 
@@ -47,4 +56,6 @@ def get_current_user(
     user = session.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=401, detail="User not found")
+    if data.get("version") != user.login_version:
+        raise HTTPException(status_code=401, detail="Please log in again")
     return user

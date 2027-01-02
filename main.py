@@ -32,6 +32,7 @@ from models import (
 )
 from logic import split_equal, split_exact, split_percent, settle_up
 from auth import hash_password, verify_password, create_token, get_current_user
+from login_limit import add_wrong_try, check_tries, clear_tries
 from recovery import send_reset_code, check_reset_code
 
 app = FastAPI()
@@ -119,10 +120,13 @@ def register(data: UserCreate, session: Session = Depends(get_session)):
 @app.post("/login")
 def login(data: UserLogin, session: Session = Depends(get_session)):
     email = data.email.strip().lower()
+    check_tries(session, email)
     user = session.exec(select(User).where(User.email == email)).first()
     if user is None or not verify_password(data.password, user.password_hash):
+        add_wrong_try(session, email)
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    return {"access_token": create_token(user.id), "token_type": "bearer"}
+    clear_tries(session, email)
+    return {"access_token": create_token(user), "token_type": "bearer"}
 
 
 @app.post("/forgot-password")
@@ -145,10 +149,12 @@ def reset_password(data: ResetPassword, session: Session = Depends(get_session))
     reset = check_reset_code(session, data.email, data.code)
     user = session.get(User, reset.user_id)
     user.password_hash = hash_password(data.new_password)
+    user.login_version += 1
     reset.used = True
     session.add(user)
     session.add(reset)
     session.commit()
+    clear_tries(session, user.email)
     return {"message": "Password changed"}
 
 
@@ -177,7 +183,9 @@ def change_password(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    check_tries(session, user.email)
     if not verify_password(data.current_password, user.password_hash):
+        add_wrong_try(session, user.email)
         raise HTTPException(status_code=400, detail="Current password is wrong")
     if len(data.new_password.encode()) > 72:
         raise HTTPException(status_code=400, detail="Password too long")
@@ -186,9 +194,11 @@ def change_password(
             status_code=400, detail="New password must be different from the old one"
         )
     user.password_hash = hash_password(data.new_password)
+    user.login_version += 1
     session.add(user)
     session.commit()
-    return {"message": "Password changed"}
+    clear_tries(session, user.email)
+    return {"message": "Password changed", "access_token": create_token(user)}
 
 
 @app.post("/groups", response_model=GroupPublic)

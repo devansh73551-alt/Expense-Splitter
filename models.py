@@ -21,6 +21,13 @@ class User(SQLModel, table=True):
     email: str = Field(unique=True)
     password_hash: str
     upi_id: str = ""
+    login_version: int = 0
+
+
+class WrongLogin(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    email: str = Field(index=True)
+    created_at: int
 
 
 class PasswordReset(SQLModel, table=True):
