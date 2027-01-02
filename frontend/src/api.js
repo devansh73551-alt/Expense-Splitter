@@ -1,7 +1,5 @@
-// the address of our Python backend
 const backend = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-// turns the backend's error into one line of text
 function getError(result) {
   if (typeof result.detail === "string") {
     return result.detail;
@@ -14,8 +12,6 @@ function getError(result) {
 
 let saving = false;
 
-// every page uses this function to talk to the backend
-// method: "GET" or "POST", path: like "/groups", data: what we want to send
 export async function sendRequest(method, path, data) {
   if (method === "GET") {
     return send(method, path, data);
@@ -36,7 +32,6 @@ async function send(method, path, data) {
     headers: { "Content-Type": "application/json" },
   };
 
-  // show our "ID card" if we are logged in
   if (token) {
     options.headers["Authorization"] = "Bearer " + token;
   }
@@ -47,7 +42,6 @@ async function send(method, path, data) {
   try {
     const answer = await fetch(backend + path, options);
 
-    // the ID card is too old, so go back to the login page
     if (answer.status === 401 && token) {
       localStorage.removeItem("token");
       window.location.reload();

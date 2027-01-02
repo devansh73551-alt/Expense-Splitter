@@ -134,10 +134,17 @@ def login(data: UserLogin, session: Session = Depends(get_session)):
 
 
 @app.post("/forgot-password")
-def forgot_password(data: ForgotPassword, background: BackgroundTasks):
-    # same answer for every email, so nobody can find out who has an account
-    background.add_task(send_reset_code, data.email)
-    return {"message": "If this email is registered, we sent a code to it"}
+def forgot_password(
+    data: ForgotPassword,
+    background: BackgroundTasks,
+    session: Session = Depends(get_session),
+):
+    email = data.email.strip().lower()
+    user = session.exec(select(User).where(User.email == email)).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="This email is not registered")
+    background.add_task(send_reset_code, email)
+    return {"message": "We sent a code to your email"}
 
 
 @app.post("/check-code")
@@ -289,9 +296,6 @@ def list_members(
         .where(Membership.group_id == group_id)
         .order_by(Membership.id)
     ).all()
-
-
-# ---------- Expenses ----------
 
 
 def check_people(session: Session, group_id: int, data: ExpenseCreate) -> None:

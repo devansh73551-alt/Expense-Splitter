@@ -88,3 +88,8 @@ def test_only_five_codes_per_hour(emails):
         recovery.send_reset_code(EMAIL)
         make_older(61)
     assert len(emails) == recovery.MAX_CODES_PER_HOUR
+
+
+def test_code_works_with_capital_letters_in_email(emails):
+    recovery.send_reset_code(EMAIL)
+    assert check(code_in(emails[0]), EMAIL.capitalize()).used is False

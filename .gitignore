@@ -157,18 +157,18 @@ vite.config.ts.timestamp-*
 .nx/migrate-runs
 
 
-# --- Python (my project) ---
+# Python (my project)
 venv/
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 
-# --- Local database ---
+# Local database
 *.db
 *.sqlite3
 
-# --- Editor / OS junk ---
+# Editor / OS junk
 .vscode/
 *.code-workspace
 Thumbs.db

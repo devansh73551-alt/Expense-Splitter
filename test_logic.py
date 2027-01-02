@@ -2,9 +2,6 @@ import pytest
 from logic import split_equal, split_exact, split_percent
 
 
-# ---------- Equal split ----------
-
-
 def test_equal_leftover_goes_to_payer():
     assert split_equal(10000, [1, 2, 3], 1) == {1: 3334, 2: 3333, 3: 3333}
 
@@ -42,9 +39,6 @@ def test_equal_duplicate_participants():
         split_equal(100, [1, 1, 2], 1)
 
 
-# ---------- Exact split ----------
-
-
 def test_exact_valid():
     assert split_exact(10000, {1: 5000, 2: 3000, 3: 2000}) == {
         1: 5000,
@@ -70,9 +64,6 @@ def test_exact_wrong_sum_too_much():
 def test_exact_negative():
     with pytest.raises(ValueError):
         split_exact(0, {1: -5, 2: 5})
-
-
-# ---------- Percent split ----------
 
 
 def test_percent_valid():

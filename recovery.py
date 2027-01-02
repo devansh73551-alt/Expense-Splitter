@@ -50,11 +50,11 @@ def send_reset_code(email: str) -> None:
 def check_reset_code(session: Session, email: str, code: str) -> PasswordReset:
     wrong = HTTPException(status_code=400, detail="Wrong or expired code")
 
+    email = email.strip().lower()
     user = session.exec(select(User).where(User.email == email)).first()
     if user is None:
         raise wrong
 
-    # only the newest code works
     reset = session.exec(
         select(PasswordReset)
         .where(PasswordReset.user_id == user.id)

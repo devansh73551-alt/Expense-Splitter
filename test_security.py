@@ -1,11 +1,19 @@
 import pytest
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlmodel import Session, SQLModel, create_engine, select
 import login_limit
 import main
 from auth import create_token, get_current_user, hash_password
-from models import PasswordChange, PasswordReset, ResetPassword, User, UserLogin, WrongLogin
+from models import (
+    ForgotPassword,
+    PasswordChange,
+    PasswordReset,
+    ResetPassword,
+    User,
+    UserLogin,
+    WrongLogin,
+)
 
 EMAIL = "ravi@example.com"
 
@@ -92,3 +100,19 @@ def test_reset_unlocks_login_and_stops_old_tokens(session, monkeypatch):
     assert login(session, "new123")["access_token"]
     with pytest.raises(HTTPException):
         who(session, old)
+
+
+def test_forgot_password_says_if_not_registered(session):
+    background = BackgroundTasks()
+    with pytest.raises(HTTPException) as error:
+        main.forgot_password(
+            ForgotPassword(email="nobody@example.com"), background, session
+        )
+    assert error.value.status_code == 404
+    assert background.tasks == []
+
+
+def test_forgot_password_ignores_capital_letters(session):
+    background = BackgroundTasks()
+    main.forgot_password(ForgotPassword(email=EMAIL.capitalize()), background, session)
+    assert background.tasks[0].args == (EMAIL,)

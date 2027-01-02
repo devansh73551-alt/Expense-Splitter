@@ -28,7 +28,6 @@ function LoginPage({ afterLogin }) {
     const answer = await sendRequest("POST", "/login", user);
 
     if (answer.ok) {
-      // keep the token, so we stay logged in
       localStorage.setItem("token", answer.result.access_token);
       afterLogin();
     } else {
