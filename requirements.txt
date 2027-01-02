@@ -4,3 +4,5 @@ sqlmodel==0.0.50
 bcrypt==5.1.0
 PyJWT==2.15.1
 python-dotenv==1.2.5
+psycopg[binary]==3.3.11
+pytest==9.2.0

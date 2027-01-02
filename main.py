@@ -1,7 +1,8 @@
+import os
 from fastapi import BackgroundTasks, FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlmodel import Session, delete, select
 from database import create_db, get_session
 from models import (
@@ -37,9 +38,11 @@ from recovery import send_reset_code, check_reset_code
 
 app = FastAPI()
 
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[FRONTEND_URL.rstrip("/")],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -47,6 +50,7 @@ app.add_middleware(
 create_db()
 
 
+@app.exception_handler(DataError)
 @app.exception_handler(OverflowError)
 @app.exception_handler(UnicodeEncodeError)
 def refuse_strange_values(request, error):
@@ -226,6 +230,7 @@ def list_groups(
         select(Group)
         .join(Membership, Membership.group_id == Group.id)
         .where(Membership.user_id == user.id)
+        .order_by(Group.id)
     ).all()
 
     result = []
@@ -282,6 +287,7 @@ def list_members(
         select(User)
         .join(Membership, Membership.user_id == User.id)
         .where(Membership.group_id == group_id)
+        .order_by(Membership.id)
     ).all()
 
 
@@ -300,7 +306,9 @@ def check_people(session: Session, group_id: int, data: ExpenseCreate) -> None:
 
 
 def to_public(session: Session, expense: Expense) -> ExpensePublic:
-    splits = session.exec(select(Split).where(Split.expense_id == expense.id)).all()
+    splits = session.exec(
+        select(Split).where(Split.expense_id == expense.id).order_by(Split.id)
+    ).all()
     return ExpensePublic(
         id=expense.id,
         description=expense.description,

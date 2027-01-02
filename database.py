@@ -1,5 +1,9 @@
+import os
+from dotenv import load_dotenv
 from sqlmodel import SQLModel, create_engine, Session
 import models
+
+load_dotenv()
 
 
 def get_session():
@@ -7,7 +11,10 @@ def get_session():
         yield session
 
 
-engine = create_engine("sqlite:///expense_splitter.db")
+DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///expense_splitter.db")
+DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://")
+
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
 
 def create_db():
