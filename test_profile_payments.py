@@ -38,7 +38,7 @@ def session(tmp_path):
 
 def pay(session, amount=5000):
     data = SettlementCreate(from_user_id=2, to_user_id=1, amount_paise=amount)
-    main.record_settlement(1, data, session.get(User, 1), session)
+    main.record_settlement(1, data, session.get(User, 2), session)
 
 
 def change(session, current, new):
@@ -51,7 +51,7 @@ def test_undo_brings_the_balance_back(session):
     pay(session)
     assert main.group_balances(session, 1) == {1: -5000, 2: 5000}
     payment = main.list_settlements(1, ravi, session)[0]
-    main.undo_settlement(1, payment.id, ravi, session)
+    main.undo_settlement(1, payment.id, session.get(User, 2), session)
     assert main.group_balances(session, 1) == {1: 0, 2: 0}
     assert main.list_settlements(1, ravi, session) == []
 
@@ -175,3 +175,46 @@ def test_delete_removes_only_that_group(session):
     assert len(session.exec(select(Split)).all()) == 2
     assert session.exec(select(Settlement)).all() == []
     assert len(session.exec(select(Membership)).all()) == 2
+
+
+def test_only_the_payer_can_mark_paid_or_not_paid(session):
+    session.add(Membership(user_id=3, group_id=1))
+    session.commit()
+    data = SettlementCreate(from_user_id=2, to_user_id=1, amount_paise=5000)
+    for user_id in [1, 3]:
+        with pytest.raises(HTTPException) as error:
+            main.record_settlement(1, data, session.get(User, user_id), session)
+        assert error.value.status_code == 403
+    pay(session)
+    for user_id in [1, 3]:
+        with pytest.raises(HTTPException) as error:
+            main.undo_settlement(1, 1, session.get(User, user_id), session)
+        assert error.value.status_code == 403
+    assert main.group_balances(session, 1) == {1: -5000, 2: 5000, 3: 0}
+
+
+def test_only_the_person_who_added_an_expense_can_change_it(session):
+    ravi, asha = session.get(User, 1), session.get(User, 2)
+    data = make_expense("percent", 50, 50)
+    expense = main.add_expense(1, data, asha, session)
+    assert (expense.payer_id, expense.added_by) == (1, 2)
+    with pytest.raises(HTTPException) as error:
+        main.edit_expense(1, expense.id, data, ravi, session)
+    assert error.value.status_code == 403
+    with pytest.raises(HTTPException) as error:
+        main.delete_expense(1, expense.id, ravi, session)
+    assert error.value.status_code == 403
+    assert len(main.list_expenses(1, ravi, session)) == 1
+    main.delete_expense(1, expense.id, asha, session)
+    assert main.list_expenses(1, ravi, session) == []
+
+
+def test_group_list_shows_my_balance(session):
+    ravi, asha = session.get(User, 1), session.get(User, 2)
+    main.add_expense(1, make_expense("percent", 50, 50), ravi, session)
+    mine = {g.id: g.my_balance_paise for g in main.list_groups(ravi, session)}
+    hers = {g.id: g.my_balance_paise for g in main.list_groups(asha, session)}
+    assert mine[1] > 0
+    assert hers[1] == -mine[1]
+    assert mine[2] == 0
+    assert main.list_groups(ravi, session)[0].member_count == 2

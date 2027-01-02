@@ -102,11 +102,31 @@ function App() {
     );
   }
 
-  function showAppName() {
+  function showPanel() {
     return (
-      <div>
+      <div className="login-panel">
+        <img className="logo" src="/favicon.svg" alt="" />
         <p className="app-name">Hostel Expense Splitter</p>
         <p className="app-line">Share the bills, not the arguments</p>
+        <div className="sample">
+          <p className="sample-top">
+            <strong>Goa trip</strong>
+            <span>Example</span>
+          </p>
+          <p>
+            <span>Train tickets</span>
+            <span>₹1,245</span>
+          </p>
+          <p>
+            <span>Split by 3 friends</span>
+            <strong>₹415 each</strong>
+          </p>
+        </div>
+        <ul className="login-points">
+          <li>Split equally, by amount or by percent</li>
+          <li>See who owes whom</li>
+          <li>Pay your friends back with UPI</li>
+        </ul>
       </div>
     );
   }
@@ -114,21 +134,21 @@ function App() {
   if (page === "login") {
     return (
       <div className="login-page">
-        {showAppName()}
-        <div className="card">
+        {showPanel()}
+        <div className="login-form">
           <LoginPage afterLogin={startAtGroups} />
           <div className="below-form">
             <button className="link-button" onClick={showForgot}>
               Forgot password?
             </button>
           </div>
+          <p className="below-form">
+            New here?{" "}
+            <button className="link-button" onClick={showRegister}>
+              Create an account
+            </button>
+          </p>
         </div>
-        <p className="below-form">
-          New here?{" "}
-          <button className="link-button" onClick={showRegister}>
-            Create an account
-          </button>
-        </p>
       </div>
     );
   }
@@ -136,16 +156,16 @@ function App() {
   if (page === "register") {
     return (
       <div className="login-page">
-        {showAppName()}
-        <div className="card">
+        {showPanel()}
+        <div className="login-form">
           <RegisterPage />
+          <p className="below-form">
+            Already have an account?{" "}
+            <button className="link-button" onClick={showLogin}>
+              Go to login
+            </button>
+          </p>
         </div>
-        <p className="below-form">
-          Already have an account?{" "}
-          <button className="link-button" onClick={showLogin}>
-            Go to login
-          </button>
-        </p>
       </div>
     );
   }
@@ -153,15 +173,15 @@ function App() {
   if (page === "forgot") {
     return (
       <div className="login-page">
-        {showAppName()}
-        <div className="card">
+        {showPanel()}
+        <div className="login-form">
           <ForgotPage />
+          <p className="below-form">
+            <button className="link-button" onClick={showLogin}>
+              Go to login
+            </button>
+          </p>
         </div>
-        <p className="below-form">
-          <button className="link-button" onClick={showLogin}>
-            Go to login
-          </button>
-        </p>
       </div>
     );
   }

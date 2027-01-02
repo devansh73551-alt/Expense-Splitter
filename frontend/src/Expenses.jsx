@@ -4,7 +4,7 @@ import { showDate } from "./dates";
 import { showMoney } from "./money";
 import ExpenseForm from "./ExpenseForm";
 
-function Expenses({ group, members, afterChange }) {
+function Expenses({ group, members, myId, afterChange }) {
   const [expenses, setExpenses] = useState([]);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -88,19 +88,23 @@ function Expenses({ group, members, afterChange }) {
         </div>
         <p className="soft small">
           Paid by {findName(expense.payer_id)} on {showDate(expense.created_at)}
+          {expense.added_by !== expense.payer_id &&
+            ", added by " + findName(expense.added_by)}
         </p>
         <ul className="shares">{expense.splits.map(showSplit)}</ul>
-        <div className="buttons">
-          <button className="small-button" onClick={() => clickEdit(expense)}>
-            Edit
-          </button>
-          <button
-            className="small-button red-button"
-            onClick={() => clickDelete(expense)}
-          >
-            Delete
-          </button>
-        </div>
+        {expense.added_by === myId && (
+          <div className="buttons">
+            <button className="small-button" onClick={() => clickEdit(expense)}>
+              Edit
+            </button>
+            <button
+              className="small-button red-button"
+              onClick={() => clickDelete(expense)}
+            >
+              Delete
+            </button>
+          </div>
+        )}
       </li>
     );
   }

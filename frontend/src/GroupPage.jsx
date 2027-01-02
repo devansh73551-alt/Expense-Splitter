@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { sendRequest } from "./api";
 import Circle from "./Circle";
 import Expenses from "./Expenses";
+import MyBalance from "./MyBalance";
 import Balances from "./Balances";
 import Payments from "./Payments";
 
 function GroupPage({ group, goBack, afterDelete }) {
   const [members, setMembers] = useState([]);
+  const [balances, setBalances] = useState([]);
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [changes, setChanges] = useState(0);
@@ -106,6 +108,8 @@ function GroupPage({ group, goBack, afterDelete }) {
         <h1>{group.name}</h1>
       </div>
 
+      <MyBalance balances={balances} myId={myId} />
+
       <form className="card" onSubmit={clickAdd}>
         <h2>Members</h2>
         <ul className="members">{members.map(showMember)}</ul>
@@ -124,13 +128,21 @@ function GroupPage({ group, goBack, afterDelete }) {
         group={group}
         members={members}
         myId={myId}
+        balances={balances}
+        setBalances={setBalances}
         changes={changes}
         afterChange={afterChange}
       />
-      <Expenses group={group} members={members} afterChange={afterChange} />
+      <Expenses
+        group={group}
+        members={members}
+        myId={myId}
+        afterChange={afterChange}
+      />
       <Payments
         group={group}
         members={members}
+        myId={myId}
         changes={changes}
         afterChange={afterChange}
       />

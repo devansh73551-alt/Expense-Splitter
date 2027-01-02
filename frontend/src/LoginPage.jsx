@@ -38,7 +38,8 @@ function LoginPage({ afterLogin }) {
 
   return (
     <form onSubmit={clickLogin}>
-      <h1>Login</h1>
+      <h1>Welcome back</h1>
+      <p className="soft form-line">Log in to see your groups</p>
       <input placeholder="Email" onChange={typeEmail} />
       <input placeholder="Password" type="password" onChange={typePassword} />
       <button className="main-button">Login</button>

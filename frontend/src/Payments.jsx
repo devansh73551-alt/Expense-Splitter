@@ -3,7 +3,7 @@ import { sendRequest } from "./api";
 import { showDate } from "./dates";
 import { showMoney } from "./money";
 
-function Payments({ group, members, changes, afterChange }) {
+function Payments({ group, members, myId, changes, afterChange }) {
   const [payments, setPayments] = useState([]);
   const [message, setMessage] = useState("");
 
@@ -28,13 +28,11 @@ function Payments({ group, members, changes, afterChange }) {
 
   async function clickUndo(payment) {
     const question =
-      "Undo the payment of ₹" +
+      "Change ₹" +
       showMoney(payment.amount_paise) +
-      " from " +
-      findName(payment.from_user_id) +
       " to " +
       findName(payment.to_user_id) +
-      "?";
+      " back to not paid?";
     if (!window.confirm(question)) {
       return;
     }
@@ -55,9 +53,11 @@ function Payments({ group, members, changes, afterChange }) {
           <strong>₹{showMoney(payment.amount_paise)}</strong>
           <p className="soft small">{showDate(payment.created_at)}</p>
         </div>
-        <button className="small-button" onClick={() => clickUndo(payment)}>
-          Undo
-        </button>
+        {payment.from_user_id === myId && (
+          <button className="small-button" onClick={() => clickUndo(payment)}>
+            Not paid
+          </button>
+        )}
       </li>
     );
   }

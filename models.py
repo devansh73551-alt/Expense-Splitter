@@ -56,6 +56,7 @@ class Membership(SQLModel, table=True):
 class Expense(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     payer_id: int = Field(foreign_key="user.id")
+    added_by: int = Field(foreign_key="user.id")
     group_id: int = Field(foreign_key="group.id")
     amount_paise: int
     description: str
@@ -129,6 +130,8 @@ class GroupPublic(SQLModel):
     id: int
     name: str
     created_by: int
+    my_balance_paise: int = 0
+    member_count: int = 1
 
 
 class MemberAdd(SQLModel):
@@ -159,6 +162,7 @@ class ExpensePublic(SQLModel):
     description: str
     amount_paise: int
     payer_id: int
+    added_by: int
     split_type: str
     created_at: datetime
     splits: list[SplitPublic]

@@ -222,11 +222,25 @@ def list_groups(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
-    return session.exec(
+    groups = session.exec(
         select(Group)
         .join(Membership, Membership.group_id == Group.id)
         .where(Membership.user_id == user.id)
     ).all()
+
+    result = []
+    for group in groups:
+        balances = group_balances(session, group.id)
+        result.append(
+            GroupPublic(
+                id=group.id,
+                name=group.name,
+                created_by=group.created_by,
+                my_balance_paise=balances[user.id],
+                member_count=len(balances),
+            )
+        )
+    return result
 
 
 @app.post("/groups/{group_id}/members", response_model=UserPublic)
@@ -292,6 +306,7 @@ def to_public(session: Session, expense: Expense) -> ExpensePublic:
         description=expense.description,
         amount_paise=expense.amount_paise,
         payer_id=expense.payer_id,
+        added_by=expense.added_by,
         split_type=expense.split_type,
         created_at=expense.created_at,
         splits=[
@@ -329,6 +344,7 @@ def add_expense(
     expense = Expense(
         group_id=group_id,
         payer_id=data.payer_id,
+        added_by=user.id,
         amount_paise=data.amount_paise,
         description=data.description,
         split_type=data.split_type,
@@ -347,6 +363,14 @@ def get_expense(session: Session, group_id: int, expense_id: int) -> Expense:
     if expense is None or expense.group_id != group_id:
         raise HTTPException(status_code=404, detail="Expense not found")
     return expense
+
+
+def check_added_by(expense: Expense, user: User) -> None:
+    if expense.added_by != user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the person who added this expense can change it",
+        )
 
 
 @app.get("/groups/{group_id}/expenses", response_model=list[ExpensePublic])
@@ -374,6 +398,7 @@ def edit_expense(
 ):
     require_member(session, group_id, user.id)
     expense = get_expense(session, group_id, expense_id)
+    check_added_by(expense, user)
     check_people(session, group_id, data)
     shares = compute_shares(data)
 
@@ -399,6 +424,7 @@ def delete_expense(
 ):
     require_member(session, group_id, user.id)
     expense = get_expense(session, group_id, expense_id)
+    check_added_by(expense, user)
     for s in session.exec(select(Split).where(Split.expense_id == expense.id)).all():
         session.delete(s)
     session.delete(expense)
@@ -471,6 +497,10 @@ def record_settlement(
         raise HTTPException(status_code=400, detail="Both people must be group members")
     if data.from_user_id == data.to_user_id:
         raise HTTPException(status_code=400, detail="Cannot pay yourself")
+    if data.from_user_id != user.id:
+        raise HTTPException(
+            status_code=403, detail="Only the person who has to pay can mark it paid"
+        )
 
     settlement = Settlement(
         group_id=group_id,
@@ -512,6 +542,10 @@ def undo_settlement(
     settlement = session.get(Settlement, settlement_id)
     if settlement is None or settlement.group_id != group_id:
         raise HTTPException(status_code=404, detail="Payment not found")
+    if settlement.from_user_id != user.id:
+        raise HTTPException(
+            status_code=403, detail="Only the person who paid can change this"
+        )
     session.delete(settlement)
     session.commit()
     return {"ok": True}
