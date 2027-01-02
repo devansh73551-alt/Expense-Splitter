@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { sendRequest } from "./api";
-import { toRupees } from "./money";
+import { showDate } from "./dates";
+import { showMoney } from "./money";
 import ExpenseForm from "./ExpenseForm";
 
 function Expenses({ group, members, afterChange }) {
@@ -73,27 +74,45 @@ function Expenses({ group, members, afterChange }) {
   function showSplit(split) {
     return (
       <li key={split.user_id}>
-        {findName(split.user_id)}: ₹{toRupees(split.share_paise)}
+        {findName(split.user_id)} ₹{showMoney(split.share_paise)}
       </li>
     );
   }
 
   function showExpense(expense) {
     return (
-      <li key={expense.id}>
-        <strong>{expense.description}</strong> ₹{toRupees(expense.amount_paise)},
-        paid by {findName(expense.payer_id)}
-        <ul>{expense.splits.map(showSplit)}</ul>
-        <button onClick={() => clickEdit(expense)}>Edit</button>
-        <button onClick={() => clickDelete(expense)}>Delete</button>
+      <li key={expense.id} className="item">
+        <div className="top-line">
+          <strong>{expense.description}</strong>
+          <strong>₹{showMoney(expense.amount_paise)}</strong>
+        </div>
+        <p className="soft small">
+          Paid by {findName(expense.payer_id)} on {showDate(expense.created_at)}
+        </p>
+        <ul className="shares">{expense.splits.map(showSplit)}</ul>
+        <div className="buttons">
+          <button className="small-button" onClick={() => clickEdit(expense)}>
+            Edit
+          </button>
+          <button
+            className="small-button red-button"
+            onClick={() => clickDelete(expense)}
+          >
+            Delete
+          </button>
+        </div>
       </li>
     );
   }
 
   return (
-    <div>
+    <div className="card">
       <h2>Expenses</h2>
-      {!formOpen && <button onClick={clickAdd}>Add expense</button>}
+      {!formOpen && (
+        <button className="main-button" onClick={clickAdd}>
+          Add expense
+        </button>
+      )}
       {formOpen && (
         <ExpenseForm
           key={editing ? editing.id : "new"}
@@ -104,9 +123,9 @@ function Expenses({ group, members, afterChange }) {
           cancel={closeForm}
         />
       )}
-      {expenses.length === 0 && <p>No expenses yet</p>}
+      {expenses.length === 0 && <p className="soft">No expenses yet</p>}
       <ul>{expenses.map(showExpense)}</ul>
-      <p>{message}</p>
+      <p className="message">{message}</p>
     </div>
   );
 }

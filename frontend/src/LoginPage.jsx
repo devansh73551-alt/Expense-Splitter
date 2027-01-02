@@ -14,7 +14,8 @@ function LoginPage({ afterLogin }) {
     setPassword(event.target.value);
   }
 
-  async function clickLogin() {
+  async function clickLogin(event) {
+    event.preventDefault();
     if (email.trim() === "") {
       setMessage("Email cannot be empty");
       return;
@@ -36,13 +37,13 @@ function LoginPage({ afterLogin }) {
   }
 
   return (
-    <div>
+    <form onSubmit={clickLogin}>
       <h1>Login</h1>
       <input placeholder="Email" onChange={typeEmail} />
       <input placeholder="Password" type="password" onChange={typePassword} />
-      <button onClick={clickLogin}>Login</button>
-      <p>{message}</p>
-    </div>
+      <button className="main-button">Login</button>
+      <p className="message">{message}</p>
+    </form>
   );
 }
 

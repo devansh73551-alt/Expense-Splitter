@@ -1,16 +1,19 @@
 import pytest
 from fastapi import HTTPException
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 import main
 from pydantic import ValidationError
 from auth import hash_password, verify_password
 from models import (
+    Expense,
     ExpenseCreate,
     Group,
     Membership,
     PasswordChange,
     ProfileChange,
+    Settlement,
     SettlementCreate,
+    Split,
     User,
 )
 
@@ -142,3 +145,33 @@ def test_editing_changes_the_split_type(session):
     saved = main.list_expenses(1, ravi, session)[0]
     assert saved.split_type == "percent"
     assert [s.value for s in saved.splits] == [25, 75]
+
+
+def test_only_the_creator_can_delete_the_group(session):
+    for user_id in [2, 3]:
+        with pytest.raises(HTTPException) as error:
+            main.delete_group(1, session.get(User, user_id), session)
+        assert error.value.status_code == 403
+    assert session.get(Group, 1) is not None
+
+
+def test_group_with_debts_cannot_be_deleted(session):
+    ravi = session.get(User, 1)
+    main.add_expense(1, make_expense("percent", 50, 50), ravi, session)
+    with pytest.raises(HTTPException) as error:
+        main.delete_group(1, ravi, session)
+    assert error.value.status_code == 400
+    assert len(main.list_expenses(1, ravi, session)) == 1
+
+
+def test_delete_removes_only_that_group(session):
+    ravi = session.get(User, 1)
+    for group_id in [1, 2]:
+        main.add_expense(group_id, make_expense("exact", 10000, 1), ravi, session)
+    pay(session, 1)
+    main.delete_group(1, ravi, session)
+    assert [g.id for g in main.list_groups(ravi, session)] == [2]
+    assert [e.group_id for e in session.exec(select(Expense)).all()] == [2]
+    assert len(session.exec(select(Split)).all()) == 2
+    assert session.exec(select(Settlement)).all() == []
+    assert len(session.exec(select(Membership)).all()) == 2

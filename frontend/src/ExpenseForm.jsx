@@ -117,7 +117,8 @@ function ExpenseForm({ group, members, expense, afterSave, cancel }) {
     return { user_id: id };
   }
 
-  async function clickSave() {
+  async function clickSave(event) {
+    event.preventDefault();
     const mistake = findMistake();
     if (mistake) {
       setMessage(mistake);
@@ -158,7 +159,7 @@ function ExpenseForm({ group, members, expense, afterSave, cancel }) {
   function showMember(member) {
     const ticked = chosen.includes(member.id);
     return (
-      <li key={member.id}>
+      <li key={member.id} className="sharer">
         <label>
           <input
             type="checkbox"
@@ -170,6 +171,7 @@ function ExpenseForm({ group, members, expense, afterSave, cancel }) {
         {ticked && splitType !== "equal" && (
           <input
             placeholder={splitType === "exact" ? "Rupees" : "Percent"}
+            inputMode="decimal"
             value={values[member.id] || ""}
             onChange={(event) => typeValue(member.id, event.target.value)}
           />
@@ -179,7 +181,7 @@ function ExpenseForm({ group, members, expense, afterSave, cancel }) {
   }
 
   return (
-    <div>
+    <form className="expense-form" onSubmit={clickSave}>
       <h3>{expense ? "Edit expense" : "New expense"}</h3>
       <input
         placeholder="What was it for?"
@@ -188,6 +190,7 @@ function ExpenseForm({ group, members, expense, afterSave, cancel }) {
       />
       <input
         placeholder="Amount in rupees"
+        inputMode="decimal"
         value={amount}
         onChange={typeAmount}
       />
@@ -201,12 +204,16 @@ function ExpenseForm({ group, members, expense, afterSave, cancel }) {
         <option value="percent">Percentages</option>
       </select>
 
-      <p>Who shares it?</p>
+      <h3>Who shares it?</h3>
       <ul>{members.map(showMember)}</ul>
-      <button onClick={clickSave}>Save</button>
-      <button onClick={cancel}>Cancel</button>
-      <p>{message}</p>
-    </div>
+      <div className="side-by-side">
+        <button className="main-button">Save</button>
+        <button type="button" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+      <p className="message">{message}</p>
+    </form>
   );
 }
 

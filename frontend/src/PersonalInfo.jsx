@@ -5,6 +5,7 @@ function PersonalInfo({ user, afterSave }) {
   const [name, setName] = useState(user.name);
   const [upi, setUpi] = useState(user.upi_id);
   const [message, setMessage] = useState("");
+  const [done, setDone] = useState("");
 
   function typeName(event) {
     setName(event.target.value);
@@ -14,7 +15,10 @@ function PersonalInfo({ user, afterSave }) {
     setUpi(event.target.value);
   }
 
-  async function clickSave() {
+  async function clickSave(event) {
+    event.preventDefault();
+    setMessage("");
+    setDone("");
     const upiId = upi.trim();
     if (name.trim() === "") {
       setMessage("Name cannot be empty");
@@ -30,14 +34,15 @@ function PersonalInfo({ user, afterSave }) {
       afterSave(answer.result);
       setName(answer.result.name);
       setUpi(answer.result.upi_id);
-      setMessage("Saved");
+      setMessage("");
+      setDone("Saved");
     } else {
       setMessage(answer.error);
     }
   }
 
   return (
-    <div>
+    <form className="card" onSubmit={clickSave}>
       <h2>Personal info</h2>
       <label>
         Name
@@ -47,11 +52,13 @@ function PersonalInfo({ user, afterSave }) {
         UPI ID
         <input placeholder="name@bank" value={upi} onChange={typeUpi} />
       </label>
-      <p>Your group members can see your UPI ID, so they can pay you.</p>
-      <p>Email: {user.email}</p>
-      <button onClick={clickSave}>Save</button>
-      <p>{message}</p>
-    </div>
+      <p className="soft small">
+        Your group members can see your UPI ID, so they can pay you.
+      </p>
+      <button className="main-button">Save</button>
+      <p className="message">{message}</p>
+      <p className="message good">{done}</p>
+    </form>
   );
 }
 

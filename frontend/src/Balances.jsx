@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { sendRequest } from "./api";
-import { makeUpiLink, toPaise, toRupees } from "./money";
+import { makeUpiLink, showMoney, toPaise } from "./money";
 
 function Balances({ group, members, myId, changes, afterChange }) {
   const [balances, setBalances] = useState([]);
@@ -61,7 +61,7 @@ function Balances({ group, members, myId, changes, afterChange }) {
       "Did " +
       findName(payment.from_user_id) +
       " pay ₹" +
-      toRupees(payment.amount_paise) +
+      showMoney(payment.amount_paise) +
       " to " +
       findName(payment.to_user_id) +
       "?";
@@ -70,7 +70,8 @@ function Balances({ group, members, myId, changes, afterChange }) {
     }
   }
 
-  function clickSave() {
+  function clickSave(event) {
+    event.preventDefault();
     const paise = toPaise(amount);
     if (from === "" || to === "") {
       setMessage("Choose both people");
@@ -93,15 +94,19 @@ function Balances({ group, members, myId, changes, afterChange }) {
 
   function showBalance(balance) {
     let text = "settled up";
+    let color = "soft";
     if (balance.balance_paise > 0) {
-      text = "gets back ₹" + toRupees(balance.balance_paise);
+      text = "gets back ₹" + showMoney(balance.balance_paise);
+      color = "good-money";
     }
     if (balance.balance_paise < 0) {
-      text = "owes ₹" + toRupees(-balance.balance_paise);
+      text = "owes ₹" + showMoney(-balance.balance_paise);
+      color = "bad-money";
     }
     return (
-      <li key={balance.user_id}>
-        {balance.name}: {text}
+      <li key={balance.user_id} className="row">
+        <span>{balance.name}</span>
+        <span className={color}>{text}</span>
       </li>
     );
   }
@@ -112,23 +117,38 @@ function Balances({ group, members, myId, changes, afterChange }) {
       return null;
     }
     if (receiver.upi_id === "") {
-      return <p>{receiver.name} has not added a UPI ID yet</p>;
+      return (
+        <p className="soft small">{receiver.name} has not added a UPI ID yet</p>
+      );
     }
     return (
-      <p>
-        <a href={makeUpiLink(receiver, payment.amount_paise)}>Pay with UPI</a>{" "}
-        UPI ID: {receiver.upi_id}
-      </p>
+      <div>
+        <a
+          className="pay-link"
+          href={makeUpiLink(receiver, payment.amount_paise)}
+        >
+          Pay with UPI
+        </a>
+        <p className="soft small">UPI ID: {receiver.upi_id}</p>
+      </div>
     );
   }
 
   function showPayment(payment) {
     return (
-      <li key={payment.from_user_id + "-" + payment.to_user_id}>
-        {findName(payment.from_user_id)} pays {findName(payment.to_user_id)} ₹
-        {toRupees(payment.amount_paise)}
-        <button onClick={() => clickPaid(payment)}>Mark as paid</button>
-        {showUpi(payment)}
+      <li key={payment.from_user_id + "-" + payment.to_user_id} className="item">
+        <div className="top-line">
+          <span>
+            {findName(payment.from_user_id)} pays {findName(payment.to_user_id)}
+          </span>
+          <strong>₹{showMoney(payment.amount_paise)}</strong>
+        </div>
+        <div className="buttons">
+          {showUpi(payment)}
+          <button className="small-button" onClick={() => clickPaid(payment)}>
+            Mark as paid
+          </button>
+        </div>
       </li>
     );
   }
@@ -142,30 +162,35 @@ function Balances({ group, members, myId, changes, afterChange }) {
   }
 
   return (
-    <div>
+    <div className="card">
       <h2>Balances</h2>
       <ul>{balances.map(showBalance)}</ul>
 
-      <h2>Settle up</h2>
-      {payments.length === 0 && <p>Nobody owes anything</p>}
+      <h3>Settle up</h3>
+      {payments.length === 0 && <p className="soft">Nobody owes anything</p>}
       <ul>{payments.map(showPayment)}</ul>
 
-      <h3>Record another payment</h3>
-      <select value={from} onChange={chooseFrom}>
-        <option value="">Who paid?</option>
-        {members.map(showOption)}
-      </select>
-      <select value={to} onChange={chooseTo}>
-        <option value="">Who received it?</option>
-        {members.map(showOption)}
-      </select>
-      <input
-        placeholder="Payment in rupees"
-        value={amount}
-        onChange={typeAmount}
-      />
-      <button onClick={clickSave}>Save payment</button>
-      <p>{message}</p>
+      <details>
+        <summary>Record another payment</summary>
+        <form onSubmit={clickSave}>
+          <select value={from} onChange={chooseFrom}>
+            <option value="">Who paid?</option>
+            {members.map(showOption)}
+          </select>
+          <select value={to} onChange={chooseTo}>
+            <option value="">Who received it?</option>
+            {members.map(showOption)}
+          </select>
+          <input
+            placeholder="Payment in rupees"
+            inputMode="decimal"
+            value={amount}
+            onChange={typeAmount}
+          />
+          <button>Save payment</button>
+        </form>
+      </details>
+      <p className="message">{message}</p>
     </div>
   );
 }

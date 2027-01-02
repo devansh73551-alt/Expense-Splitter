@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { sendRequest } from "./api";
-import { toRupees } from "./money";
+import { showDate } from "./dates";
+import { showMoney } from "./money";
 
 function Payments({ group, members, changes, afterChange }) {
   const [payments, setPayments] = useState([]);
@@ -25,17 +26,10 @@ function Payments({ group, members, changes, afterChange }) {
     return member ? member.name : "";
   }
 
-  function showDate(time) {
-    return new Date(time).toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-    });
-  }
-
   async function clickUndo(payment) {
     const question =
       "Undo the payment of ₹" +
-      toRupees(payment.amount_paise) +
+      showMoney(payment.amount_paise) +
       " from " +
       findName(payment.from_user_id) +
       " to " +
@@ -55,20 +49,25 @@ function Payments({ group, members, changes, afterChange }) {
 
   function showPayment(payment) {
     return (
-      <li key={payment.id}>
-        {showDate(payment.created_at)}: {findName(payment.from_user_id)} paid{" "}
-        {findName(payment.to_user_id)} ₹{toRupees(payment.amount_paise)}
-        <button onClick={() => clickUndo(payment)}>Undo</button>
+      <li key={payment.id} className="row">
+        <div>
+          {findName(payment.from_user_id)} paid {findName(payment.to_user_id)}{" "}
+          <strong>₹{showMoney(payment.amount_paise)}</strong>
+          <p className="soft small">{showDate(payment.created_at)}</p>
+        </div>
+        <button className="small-button" onClick={() => clickUndo(payment)}>
+          Undo
+        </button>
       </li>
     );
   }
 
   return (
-    <div>
+    <div className="card">
       <h2>Payment history</h2>
-      {payments.length === 0 && <p>No payments yet</p>}
+      {payments.length === 0 && <p className="soft">No payments yet</p>}
       <ul>{payments.map(showPayment)}</ul>
-      <p>{message}</p>
+      <p className="message">{message}</p>
     </div>
   );
 }

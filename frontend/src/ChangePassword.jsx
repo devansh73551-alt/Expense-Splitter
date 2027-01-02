@@ -6,6 +6,7 @@ function ChangePassword() {
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [message, setMessage] = useState("");
+  const [done, setDone] = useState("");
 
   function typeCurrent(event) {
     setCurrent(event.target.value);
@@ -38,7 +39,10 @@ function ChangePassword() {
     return "";
   }
 
-  async function clickChange() {
+  async function clickChange(event) {
+    event.preventDefault();
+    setMessage("");
+    setDone("");
     const mistake = findMistake();
     if (mistake) {
       setMessage(mistake);
@@ -50,14 +54,15 @@ function ChangePassword() {
       setCurrent("");
       setPassword("");
       setPassword2("");
-      setMessage("Password changed");
+      setMessage("");
+      setDone("Password changed");
     } else {
       setMessage(answer.error);
     }
   }
 
   return (
-    <div>
+    <form className="card" onSubmit={clickChange}>
       <h2>Change password</h2>
       <input
         placeholder="Current password"
@@ -77,10 +82,13 @@ function ChangePassword() {
         value={password2}
         onChange={typePassword2}
       />
-      <button onClick={clickChange}>Change password</button>
-      <p>{message}</p>
-      <p>Forgot it? Log out and choose "Forgot password?" on the login page.</p>
-    </div>
+      <button className="main-button">Change password</button>
+      <p className="message">{message}</p>
+      <p className="message good">{done}</p>
+      <p className="soft small">
+        Forgot it? Log out and choose "Forgot password?" on the login page.
+      </p>
+    </form>
   );
 }
 

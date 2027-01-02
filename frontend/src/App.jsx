@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import LoginPage from "./LoginPage";
 import RegisterPage from "./RegisterPage";
 import ForgotPage from "./ForgotPage";
@@ -6,83 +6,162 @@ import GroupsPage from "./GroupsPage";
 import GroupPage from "./GroupPage";
 import ProfilePage from "./ProfilePage";
 
-function firstPage() {
-  if (localStorage.getItem("token")) {
-    return "groups";
+const loginPages = ["login", "register", "forgot"];
+
+function checkPlace(place) {
+  const loggedIn = localStorage.getItem("token") !== null;
+  const start = { page: loggedIn ? "groups" : "login", group: null };
+  if (!place || !place.page) {
+    return start;
   }
-  return "login";
+  if (loginPages.includes(place.page) === loggedIn) {
+    return start;
+  }
+  return place;
 }
 
 function App() {
-  const [page, setPage] = useState(firstPage);
-  const [group, setGroup] = useState(null);
+  const [place, setPlace] = useState(() => checkPlace(window.history.state));
+  const page = place.page;
+  const group = place.group;
+
+  useEffect(() => {
+    function pressBack(event) {
+      setPlace(checkPlace(event.state));
+    }
+    window.addEventListener("popstate", pressBack);
+    return () => window.removeEventListener("popstate", pressBack);
+  }, []);
+
+  function goTo(newPage, newGroup = null) {
+    if (newPage === page) {
+      return;
+    }
+    const newPlace = { page: newPage, group: newGroup };
+    window.history.pushState(newPlace, "");
+    setPlace(newPlace);
+  }
 
   function showLogin() {
-    setPage("login");
+    goTo("login");
   }
 
   function showRegister() {
-    setPage("register");
+    goTo("register");
   }
 
   function showForgot() {
-    setPage("forgot");
+    goTo("forgot");
   }
 
   function showGroups() {
-    setPage("groups");
+    goTo("groups");
   }
 
   function showProfile() {
-    setPage("profile");
+    goTo("profile");
   }
 
   function openGroup(chosenGroup) {
-    setGroup(chosenGroup);
-    setPage("group");
+    goTo("group", chosenGroup);
+  }
+
+  function startAtGroups() {
+    const newPlace = { page: "groups", group: null };
+    window.history.replaceState(newPlace, "");
+    setPlace(newPlace);
   }
 
   function logout() {
+    if (!window.confirm("Are you sure you want to log out?")) {
+      return;
+    }
     localStorage.removeItem("token");
-    setPage("login");
+    goTo("login");
   }
 
   function showTabs() {
     return (
-      <nav>
-        <button onClick={showGroups}>Groups</button>
-        <button onClick={showProfile}>Profile</button>
-        <button onClick={logout}>Logout</button>
+      <nav className="tabs">
+        <button
+          className={page === "profile" ? "" : "open-tab"}
+          onClick={showGroups}
+        >
+          Groups
+        </button>
+        <button
+          className={page === "profile" ? "open-tab" : ""}
+          onClick={showProfile}
+        >
+          Profile
+        </button>
+        <button className="logout" onClick={logout}>
+          Logout
+        </button>
       </nav>
+    );
+  }
+
+  function showAppName() {
+    return (
+      <div>
+        <p className="app-name">Hostel Expense Splitter</p>
+        <p className="app-line">Share the bills, not the arguments</p>
+      </div>
     );
   }
 
   if (page === "login") {
     return (
-      <div>
-        <LoginPage afterLogin={showGroups} />
-        <button onClick={showForgot}>Forgot password?</button>
-        <p>New here?</p>
-        <button onClick={showRegister}>Create an account</button>
+      <div className="login-page">
+        {showAppName()}
+        <div className="card">
+          <LoginPage afterLogin={startAtGroups} />
+          <div className="below-form">
+            <button className="link-button" onClick={showForgot}>
+              Forgot password?
+            </button>
+          </div>
+        </div>
+        <p className="below-form">
+          New here?{" "}
+          <button className="link-button" onClick={showRegister}>
+            Create an account
+          </button>
+        </p>
       </div>
     );
   }
 
   if (page === "register") {
     return (
-      <div>
-        <RegisterPage />
-        <p>Already have an account?</p>
-        <button onClick={showLogin}>Go to login</button>
+      <div className="login-page">
+        {showAppName()}
+        <div className="card">
+          <RegisterPage />
+        </div>
+        <p className="below-form">
+          Already have an account?{" "}
+          <button className="link-button" onClick={showLogin}>
+            Go to login
+          </button>
+        </p>
       </div>
     );
   }
 
   if (page === "forgot") {
     return (
-      <div>
-        <ForgotPage />
-        <button onClick={showLogin}>Go to login</button>
+      <div className="login-page">
+        {showAppName()}
+        <div className="card">
+          <ForgotPage />
+        </div>
+        <p className="below-form">
+          <button className="link-button" onClick={showLogin}>
+            Go to login
+          </button>
+        </p>
       </div>
     );
   }
@@ -108,7 +187,12 @@ function App() {
   return (
     <div>
       {showTabs()}
-      <GroupPage group={group} goBack={showGroups} />
+      <GroupPage
+        key={group.id}
+        group={group}
+        goBack={showGroups}
+        afterDelete={startAtGroups}
+      />
     </div>
   );
 }

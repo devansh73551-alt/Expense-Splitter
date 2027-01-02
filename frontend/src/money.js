@@ -6,6 +6,13 @@ export function toRupees(paise) {
   return (paise / 100).toFixed(2);
 }
 
+export function showMoney(paise) {
+  return (paise / 100).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 export function makeUpiLink(receiver, paise) {
   return (
     "upi://pay?pa=" +

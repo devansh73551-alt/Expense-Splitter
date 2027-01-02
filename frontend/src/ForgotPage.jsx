@@ -8,6 +8,7 @@ function ForgotPage() {
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [message, setMessage] = useState("");
+  const [done, setDone] = useState("");
 
   function typeEmail(event) {
     setEmail(event.target.value);
@@ -25,7 +26,10 @@ function ForgotPage() {
     setPassword2(event.target.value);
   }
 
-  async function clickSendCode() {
+  async function clickSendCode(event) {
+    event.preventDefault();
+    setMessage("");
+    setDone("");
     if (email.trim() === "") {
       setMessage("Email cannot be empty");
       return;
@@ -34,14 +38,18 @@ function ForgotPage() {
       email: email,
     });
     if (answer.ok) {
-      setMessage(answer.result.message);
+      setMessage("");
+      setDone(answer.result.message);
       setStep("code");
     } else {
       setMessage(answer.error);
     }
   }
 
-  async function clickCheckCode() {
+  async function clickCheckCode(event) {
+    event.preventDefault();
+    setMessage("");
+    setDone("");
     if (code.trim() === "") {
       setMessage("Code cannot be empty");
       return;
@@ -60,7 +68,10 @@ function ForgotPage() {
     }
   }
 
-  async function clickChange() {
+  async function clickChange(event) {
+    event.preventDefault();
+    setMessage("");
+    setDone("");
     if (password === "") {
       setMessage("New password cannot be empty");
       return;
@@ -80,7 +91,8 @@ function ForgotPage() {
     const data = { email: email, code: code.trim(), new_password: password };
     const answer = await sendRequest("POST", "/reset-password", data);
     if (answer.ok) {
-      setMessage("Password changed. Now go to login.");
+      setMessage("");
+      setDone("Password changed. Now go to login.");
       setStep("done");
     } else {
       setMessage(answer.error);
@@ -92,23 +104,36 @@ function ForgotPage() {
       <h1>Forgot password</h1>
 
       {step === "email" && (
-        <div>
+        <form onSubmit={clickSendCode}>
           <input placeholder="Email" value={email} onChange={typeEmail} />
-          <button onClick={clickSendCode}>Send code</button>
-        </div>
+          <button className="main-button">Send code</button>
+        </form>
       )}
 
       {step === "code" && (
-        <div>
-          <input placeholder="6-digit code" value={code} onChange={typeCode} />
-          <button onClick={clickCheckCode}>Check code</button>
-          <p>No email? Check spam, or wait 1 minute and try again.</p>
-          <button onClick={clickSendCode}>Send a new code</button>
-        </div>
+        <form onSubmit={clickCheckCode}>
+          <input
+            placeholder="6-digit code"
+            inputMode="numeric"
+            value={code}
+            onChange={typeCode}
+          />
+          <button className="main-button">Check code</button>
+          <p className="soft small">
+            No email? Check spam, or wait 1 minute and try again.
+          </p>
+          <button
+            type="button"
+            className="link-button"
+            onClick={clickSendCode}
+          >
+            Send a new code
+          </button>
+        </form>
       )}
 
       {step === "password" && (
-        <div>
+        <form onSubmit={clickChange}>
           <input
             placeholder="New password"
             type="password"
@@ -121,11 +146,12 @@ function ForgotPage() {
             value={password2}
             onChange={typePassword2}
           />
-          <button onClick={clickChange}>Change password</button>
-        </div>
+          <button className="main-button">Change password</button>
+        </form>
       )}
 
-      <p>{message}</p>
+      <p className="message">{message}</p>
+      <p className="message good">{done}</p>
     </div>
   );
 }

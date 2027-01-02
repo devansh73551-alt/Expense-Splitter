@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { sendRequest } from "./api";
+import Circle from "./Circle";
 import PersonalInfo from "./PersonalInfo";
 import ChangePassword from "./ChangePassword";
 
@@ -34,11 +35,28 @@ function ProfilePage() {
 
   return (
     <div>
-      <h1>{user.name}</h1>
-      <p>{user.email}</p>
+      <div className="profile-top">
+        <Circle name={user.name} />
+        <div>
+          <h1>{user.name}</h1>
+          <p className="soft">{user.email}</p>
+        </div>
+      </div>
 
-      <button onClick={showInfo}>Personal info</button>
-      <button onClick={showPassword}>Password and security</button>
+      <div className="sections">
+        <button
+          className={section === "info" ? "open-section" : ""}
+          onClick={showInfo}
+        >
+          Personal info
+        </button>
+        <button
+          className={section === "password" ? "open-section" : ""}
+          onClick={showPassword}
+        >
+          Password and security
+        </button>
+      </div>
 
       {section === "info" && <PersonalInfo user={user} afterSave={setUser} />}
       {section === "password" && <ChangePassword />}

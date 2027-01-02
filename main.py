@@ -2,7 +2,7 @@ from fastapi import BackgroundTasks, FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, select
 from database import create_db, get_session
 from models import (
     User,
@@ -503,5 +503,32 @@ def undo_settlement(
     if settlement is None or settlement.group_id != group_id:
         raise HTTPException(status_code=404, detail="Payment not found")
     session.delete(settlement)
+    session.commit()
+    return {"ok": True}
+
+
+@app.delete("/groups/{group_id}")
+def delete_group(
+    group_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    group = require_member(session, group_id, user.id)
+    if group.created_by != user.id:
+        raise HTTPException(
+            status_code=403, detail="Only the person who made the group can delete it"
+        )
+    balances = group_balances(session, group_id)
+    if any(amount != 0 for amount in balances.values()):
+        raise HTTPException(
+            status_code=400, detail="Settle up first, then delete the group"
+        )
+
+    expense_ids = select(Expense.id).where(Expense.group_id == group_id)
+    session.exec(delete(Split).where(Split.expense_id.in_(expense_ids)))
+    session.exec(delete(Expense).where(Expense.group_id == group_id))
+    session.exec(delete(Settlement).where(Settlement.group_id == group_id))
+    session.exec(delete(Membership).where(Membership.group_id == group_id))
+    session.exec(delete(Group).where(Group.id == group_id))
     session.commit()
     return {"ok": True}
